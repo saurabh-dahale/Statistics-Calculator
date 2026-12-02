@@ -1,0 +1,10 @@
+# build artifacts
+c/statistics
+ocaml/statistics
+*.cmi
+*.cmx
+*.cmo
+*.o
+__pycache__/
+*.pyc
+.DS_Store
