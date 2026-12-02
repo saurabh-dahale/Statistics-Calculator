@@ -28,7 +28,8 @@ screenshots.sh                   the screens captured for the report
 ```
 
 Each language has a `run.sh` that builds and runs it with no arguments
-needed.
+needed. None of them changes the working directory, so a relative path given
+to `--file` resolves against wherever you ran the script from.
 
 ## Running
 
@@ -46,9 +47,10 @@ The same four forms work for `./ocaml/run.sh` and `./python/run.sh`.
 
 - **C**: any C11 compiler. `cc` is clang on macOS and gcc on Linux.
 - **OCaml**: 4.14 or later. `run.sh` uses `ocamlopt` if present, falls back to
-  the bytecode toplevel, and failing both runs the official Docker image. The
-  program uses nothing outside the standard library, so neither `dune` nor
-  `opam` packages are needed.
+  the bytecode toplevel, and failing both runs the official Docker image,
+  which mounts the repository root so that relative `--file` paths still
+  resolve. The program uses nothing outside the standard library, so neither
+  `dune` nor `opam` packages are needed.
 - **Python**: 3.8 or later. No dependencies. The standard library's
   `statistics` module is deliberately not used, since implementing the three
   statistics is the assignment.

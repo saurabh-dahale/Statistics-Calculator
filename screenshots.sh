@@ -128,14 +128,14 @@ fi
 if want 5; then
   banner "5  OCaml running"
   if ocaml_available; then
-    echo "\$ ./run.sh"
-    (cd ocaml && ./run.sh)
+    echo "\$ ./ocaml/run.sh"
+    ./ocaml/run.sh
     echo
-    echo "\$ ./run.sh --file ../data/multimodal.txt"
-    (cd ocaml && ./run.sh --file ../data/multimodal.txt)
+    echo "\$ ./ocaml/run.sh --file data/multimodal.txt"
+    ./ocaml/run.sh --file data/multimodal.txt
     echo
-    echo "\$ ./run.sh 1 banana 3"
-    (cd ocaml && ./run.sh 1 banana 3); echo "exit status $?"
+    echo "\$ ./ocaml/run.sh 1 banana 3"
+    ./ocaml/run.sh 1 banana 3; echo "exit status $?"
   else
     echo "OCaml and Docker are both missing."
     echo "Install either:  brew install ocaml"
@@ -146,8 +146,8 @@ fi
 if want 6; then
   banner "6  OCaml self test"
   if ocaml_available; then
-    echo "\$ ./run.sh --selftest"
-    (cd ocaml && ./run.sh --selftest)
+    echo "\$ ./ocaml/run.sh --selftest"
+    ./ocaml/run.sh --selftest
   else
     echo "OCaml and Docker are both missing. brew install ocaml"
   fi
@@ -194,26 +194,38 @@ if want 10; then
   banner "10  All three on identical input"
   echo "The same five datasets through all three programs, output diffed."
   echo
-  ok=0; differ=0
+  ok=0; bad=0
   for f in sample multimodal negatives single empty; do
-    a=$(cd c && ./statistics --file "../data/$f.txt" 2>/dev/null)
-    b=$(cd ocaml && ./run.sh --file "../data/$f.txt" 2>/dev/null)
-    d=$(cd python && python3 statistics_calculator.py --file "../data/$f.txt" 2>/dev/null)
-    if [ "$a" = "$b" ] && [ "$b" = "$d" ]; then
+    # stderr is captured rather than discarded. An earlier version sent it to
+    # /dev/null, so when the OCaml fallback failed every dataset was reported
+    # as DIFFER with no hint why.
+    a=$(./c/run.sh --file "data/$f.txt" 2>"/tmp/a7-c.err"); rc_a=$?
+    b=$(./ocaml/run.sh --file "data/$f.txt" 2>"/tmp/a7-ml.err"); rc_b=$?
+    d=$(./python/run.sh --file "data/$f.txt" 2>"/tmp/a7-py.err"); rc_d=$?
+    if [ $rc_a -ne 0 ] || [ $rc_b -ne 0 ] || [ $rc_d -ne 0 ]; then
+      printf '  %-12s a program failed to run\n' "$f"
+      [ $rc_a -ne 0 ] && sed 's/^/      C: /'     "/tmp/a7-c.err"  | head -3
+      [ $rc_b -ne 0 ] && sed 's/^/      OCaml: /' "/tmp/a7-ml.err" | head -3
+      [ $rc_d -ne 0 ] && sed 's/^/      Python: /' "/tmp/a7-py.err" | head -3
+      bad=$((bad + 1))
+    elif [ "$a" = "$b" ] && [ "$b" = "$d" ]; then
       printf '  %-12s C, OCaml and Python agree exactly\n' "$f"
       ok=$((ok + 1))
     else
       printf '  %-12s DIFFER\n' "$f"
-      differ=$((differ + 1))
+      diff <(printf '%s\n' "$a") <(printf '%s\n' "$b") | sed 's/^/      C vs OCaml: /' | head -6
+      diff <(printf '%s\n' "$b") <(printf '%s\n' "$d") | sed 's/^/      OCaml vs Python: /' | head -6
+      bad=$((bad + 1))
     fi
   done
+  rm -f /tmp/a7-c.err /tmp/a7-ml.err /tmp/a7-py.err
   echo
   printf '  %d of %d datasets matched across all three languages\n' \
-         "$ok" "$((ok + differ))"
+         "$ok" "$((ok + bad))"
   echo
   echo "One of them, shown in full:"
   echo
-  (cd c && ./statistics --file ../data/sample.txt)
+  ./c/run.sh --file data/sample.txt
   pause
 fi
 
